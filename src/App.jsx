@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import { createDocxBlob, createPptxBlob, createXlsxBlob, extractOfficeContent } from "./localDocumentTools";
 
 const tools = [
   { id: "merge", title: "Merge PDF", description: "Combine multiple PDFs into one.", category: "Organize PDF", icon: "merge", color: "lavender", accept: ".pdf", multiple: true },
@@ -7,32 +8,32 @@ const tools = [
   { id: "extract", title: "Extract pages", description: "Save selected pages as a new PDF.", category: "Organize PDF", icon: "extract", color: "blue", accept: ".pdf" },
   { id: "reorder", title: "Organize PDF", description: "Reorder pages in a PDF.", category: "Organize PDF", icon: "reorder", color: "green", accept: ".pdf" },
   { id: "scan-to-pdf", title: "Scan to PDF", description: "Make a PDF from camera photos or scans.", category: "Organize PDF", icon: "scan", color: "peach", accept: "image/png,image/jpeg,image/jpg", multiple: true },
-  { id: "compress", title: "Compress PDF", description: "Reduce PDF file size.", category: "Optimize PDF", icon: "compress", color: "green", accept: ".pdf", planned: true },
+  { id: "compress", title: "Compress PDF", description: "Try PDF optimization and use a rasterized copy only if it is smaller.", category: "Optimize PDF", icon: "compress", color: "green", accept: ".pdf" },
   { id: "repair", title: "Repair PDF", description: "Try to reopen and resave a readable PDF.", category: "Optimize PDF", icon: "repair", color: "green", accept: ".pdf" },
-  { id: "ocr", title: "OCR PDF", description: "Recognize text in scanned pages.", category: "Optimize PDF", icon: "text", color: "green", accept: ".pdf", planned: true },
+  { id: "ocr", title: "OCR PDF", description: "Recognize English text in scanned pages and add a searchable text layer.", category: "Optimize PDF", icon: "text", color: "green", accept: ".pdf" },
   { id: "jpg-to-pdf", title: "JPG to PDF", description: "Create a PDF from JPG or PNG images.", category: "Convert to PDF", icon: "image", color: "peach", accept: "image/png,image/jpeg,image/jpg", multiple: true },
-  { id: "word-to-pdf", title: "Word to PDF", description: "Convert Word documents to PDF.", category: "Convert to PDF", icon: "word", color: "blue", accept: ".doc,.docx", planned: true },
-  { id: "powerpoint-to-pdf", title: "PowerPoint to PDF", description: "Convert presentations to PDF.", category: "Convert to PDF", icon: "powerpoint", color: "peach", accept: ".ppt,.pptx", planned: true },
-  { id: "excel-to-pdf", title: "Excel to PDF", description: "Convert spreadsheets to PDF.", category: "Convert to PDF", icon: "excel", color: "green", accept: ".xls,.xlsx", planned: true },
-  { id: "html-to-pdf", title: "HTML to PDF", description: "Convert an HTML file to PDF.", category: "Convert to PDF", icon: "html", color: "yellow", accept: ".html,.htm", planned: true },
+  { id: "word-to-pdf", title: "Word to PDF", description: "Create a readable PDF from DOCX text; original layout is not preserved.", category: "Convert to PDF", icon: "word", color: "blue", accept: ".docx" },
+  { id: "powerpoint-to-pdf", title: "PowerPoint to PDF", description: "Create text-based PDF pages from PPTX slides; slide design is not preserved.", category: "Convert to PDF", icon: "powerpoint", color: "peach", accept: ".pptx" },
+  { id: "excel-to-pdf", title: "Excel to PDF", description: "Print readable cell contents from an XLSX workbook to a simple PDF.", category: "Convert to PDF", icon: "excel", color: "green", accept: ".xlsx" },
+  { id: "html-to-pdf", title: "HTML to PDF", description: "Create a simple text PDF from an HTML file without running scripts.", category: "Convert to PDF", icon: "html", color: "yellow", accept: ".html,.htm" },
   { id: "pdf-to-jpg", title: "PDF to JPG", description: "Export PDF pages as JPG images.", category: "Convert from PDF", icon: "image", color: "blue", accept: ".pdf" },
-  { id: "pdf-to-word", title: "PDF to Word", description: "Convert a PDF to an editable Word document.", category: "Convert from PDF", icon: "word", color: "blue", accept: ".pdf", planned: true },
-  { id: "pdf-to-powerpoint", title: "PDF to PowerPoint", description: "Convert a PDF to a presentation.", category: "Convert from PDF", icon: "powerpoint", color: "peach", accept: ".pdf", planned: true },
-  { id: "pdf-to-excel", title: "PDF to Excel", description: "Convert PDF tables to a spreadsheet.", category: "Convert from PDF", icon: "excel", color: "green", accept: ".pdf", planned: true },
-  { id: "pdf-to-pdfa", title: "PDF to PDF/A", description: "Convert a PDF to an archival PDF/A file.", category: "Convert from PDF", icon: "pdfa", color: "blue", accept: ".pdf", planned: true },
+  { id: "pdf-to-word", title: "PDF to Word", description: "Export selectable text to an editable DOCX; page layout is not preserved.", category: "Convert from PDF", icon: "word", color: "blue", accept: ".pdf" },
+  { id: "pdf-to-powerpoint", title: "PDF to PowerPoint", description: "Create editable text slides from selectable PDF text.", category: "Convert from PDF", icon: "powerpoint", color: "peach", accept: ".pdf" },
+  { id: "pdf-to-excel", title: "PDF to Excel", description: "Export selectable text lines to an XLSX sheet; tables are not inferred.", category: "Convert from PDF", icon: "excel", color: "green", accept: ".pdf" },
+  { id: "pdf-to-pdfa", title: "PDF/A readiness", description: "Check basic archival metadata; this report cannot certify PDF/A compliance.", category: "Convert from PDF", icon: "pdfa", color: "blue", accept: ".pdf" },
   { id: "rotate", title: "Rotate PDF", description: "Turn all or selected pages.", category: "Edit PDF", icon: "rotate", color: "yellow", accept: ".pdf" },
   { id: "page-numbers", title: "Add page numbers", description: "Number pages along the bottom.", category: "Edit PDF", icon: "number", color: "pink", accept: ".pdf" },
   { id: "watermark", title: "Add watermark", description: "Stamp text diagonally across pages.", category: "Edit PDF", icon: "watermark", color: "pink", accept: ".pdf" },
   { id: "crop", title: "Crop PDF", description: "Set equal visible crop margins on every page.", category: "Edit PDF", icon: "crop", color: "pink", accept: ".pdf" },
   { id: "edit", title: "Edit PDF", description: "Add a text line to every page.", category: "Edit PDF", icon: "edit", color: "pink", accept: ".pdf" },
-  { id: "forms", title: "PDF Forms", description: "Fill interactive PDF form fields.", category: "Edit PDF", icon: "forms", color: "pink", accept: ".pdf", planned: true },
-  { id: "unlock", title: "Unlock PDF", description: "Remove PDF passwords you are authorized to remove.", category: "PDF Security", icon: "unlock", color: "blue", accept: ".pdf", planned: true },
-  { id: "protect", title: "Protect PDF", description: "Add password protection to a PDF.", category: "PDF Security", icon: "protect", color: "blue", accept: ".pdf", planned: true },
+  { id: "forms", title: "PDF Forms", description: "Fill supported interactive text, choice, and checkbox fields.", category: "Edit PDF", icon: "forms", color: "pink", accept: ".pdf" },
+  { id: "unlock", title: "Unlock PDF", description: "Remove a password from a PDF you own or are authorized to modify.", category: "PDF Security", icon: "unlock", color: "blue", accept: ".pdf" },
+  { id: "protect", title: "Protect PDF", description: "Encrypt a PDF with user and owner passwords.", category: "PDF Security", icon: "protect", color: "blue", accept: ".pdf" },
   { id: "sign", title: "Sign PDF", description: "Place a signature image (not a digital certificate).", category: "PDF Security", icon: "sign", color: "blue", accept: ".pdf,image/png,image/jpeg", multiple: true },
-  { id: "redact", title: "Redact PDF", description: "Permanently remove sensitive content.", category: "PDF Security", icon: "redact", color: "blue", accept: ".pdf", planned: true },
+  { id: "redact", title: "Redact PDF", description: "Black out matching selectable text by flattening pages to images.", category: "PDF Security", icon: "redact", color: "blue", accept: ".pdf" },
   { id: "compare", title: "Compare PDF", description: "Compare page counts and selectable text.", category: "PDF Security", icon: "compare", color: "blue", accept: ".pdf", multiple: true },
-  { id: "summarize", title: "AI Summarizer", description: "Create a summary of a PDF with AI.", category: "PDF Intelligence", icon: "ai", color: "lavender", accept: ".pdf", planned: true },
-  { id: "translate", title: "Translate PDF", description: "Translate PDF content into another language.", category: "PDF Intelligence", icon: "translate", color: "lavender", accept: ".pdf", planned: true },
+  { id: "summarize", title: "PDF Summarizer", description: "AI-assisted PDF summaries are planned for a future release.", category: "PDF Intelligence", icon: "ai", color: "lavender", accept: ".pdf", planned: true },
+  { id: "translate", title: "Translate PDF", description: "Improved PDF translation is planned for a future release.", category: "PDF Intelligence", icon: "translate", color: "lavender", accept: ".pdf", planned: true },
   { id: "pdf-to-markdown", title: "PDF to Markdown", description: "Extract selectable text into Markdown.", category: "PDF Intelligence", icon: "text", color: "lavender", accept: ".pdf" },
   { id: "pdf-to-text", title: "PDF to text", description: "Extract selectable text to a TXT file.", category: "PDF Intelligence", icon: "text", color: "yellow", accept: ".pdf" },
   { id: "details", title: "PDF details", description: "Check page count and document metadata.", category: "PDF Intelligence", icon: "details", color: "lavender", accept: ".pdf" },
@@ -107,6 +108,15 @@ function saveBlob(blob, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function canvasToBlob(canvas, type, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Your browser could not create the page image."));
+    }, type, quality);
+  });
+}
+
 const infoPages = {
   about: {
     title: "About Paperkit",
@@ -116,7 +126,7 @@ const infoPages = {
         <p>Paperkit is an independent set of free tools for everyday PDF tasks. The tools are designed to run in your browser, so the PDF you select is processed on your device rather than uploaded to a Paperkit file-processing server.</p>
         <h2>What you can do</h2>
         <p>Combine documents, split or rearrange pages, remove or extract pages, crop margins, add page numbers or a text watermark, place a signature image, convert JPG and PNG images to PDF, export pages as JPG, compare selectable text, and inspect document details.</p>
-        <p>Office-file conversion, OCR, compression, PDF/A, password tools, permanent redaction, forms, AI summaries, and translation are marked Planned until they can be offered reliably.</p>
+        <p>Additional browser-based tools include OCR, lossy image-based compression, simple text-first Office conversions, PDF form filling, password protection, and text redaction. Improved AI-assisted summarization and translation are planned for a future release and are not currently available. Formatting may not be preserved by Office conversions. The PDF/A tool checks basic metadata only and does not certify archival compliance.</p>
         <h2>Designed for clarity</h2>
         <p>Each tool explains its inputs and output. PDF-to-text extracts text already present in a document; it does not perform OCR on scanned pages. Browser memory and the PDF format can limit processing of very large, encrypted, or damaged files.</p>
         <h2>Independent service</h2>
@@ -135,6 +145,7 @@ const infoPages = {
         <h2>Website requests and third-party services</h2>
         <p>The website is hosted on Vercel. Like other hosting providers, Vercel may process technical request information such as IP address, requested page, browser details, and request time to deliver and secure the service. See the <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noreferrer">Vercel Privacy Policy</a>.</p>
         <p>The site currently requests font files from Google Fonts. That request is made by your browser and may disclose technical connection information, such as your IP address and browser request details, to Google. It does not include your PDF file. See <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google’s Privacy Policy</a>.</p>
+        <p>OCR loads its worker and English language data from jsDelivr when needed. The PDF page images are sent to the OCR worker running in your browser; the PDF contents are not uploaded to jsDelivr. See <a href="https://www.jsdelivr.com/terms" target="_blank" rel="noreferrer">jsDelivr's terms</a>.</p>
         <h2>Cookies, analytics, and advertising</h2>
         <p>Paperkit does not currently use analytics or advertising cookies, and Google AdSense ads are not installed on this site. The PDF tools do not use persistent browser storage for selected files.</p>
         <p>If advertising is introduced later, third-party vendors, including Google, may use cookies or similar technologies to serve and measure ads, including ads based on a visitor’s prior visits to this or other sites. We will update this notice and provide consent choices where required before enabling applicable advertising. Visitors can manage Google personalized-ad settings at <a href="https://adssettings.google.com/" target="_blank" rel="noreferrer">Google Ads Settings</a>; other vendors may provide their own opt-out choices.</p>
@@ -154,7 +165,7 @@ const infoPages = {
         <h2>Use the tools lawfully</h2>
         <p>Only process files you own or are authorized to use. Do not use the tools to forge, falsify, or misrepresent official documents, to infringe another person’s rights, or for any unlawful or deceptive purpose. You are responsible for the files you select and how you use the output.</p>
         <h2>Files and results</h2>
-        <p>File processing occurs in your browser, not on a Paperkit file-processing server. Keep your own backup of important documents and review generated files before relying on them. Results may vary by browser, file structure, and PDF features; encrypted, damaged, unusually large, or unsupported files may not work.</p>
+        <p>File processing occurs in your browser, not on a Paperkit file-processing server. Keep your own backup of important documents and review generated files before relying on them. Some conversions reduce content to plain text, compression and redaction flatten pages to images, and translation depends on browser support. The PDF/A readiness report is not a compliance certificate. Results may vary by browser, file structure, and PDF features; encrypted, damaged, unusually large, or unsupported files may not work.</p>
         <h2>No professional or guaranteed service</h2>
         <p>The tools are provided “as is” and without a guarantee that every file will process correctly or that a result will meet a particular legal, business, accessibility, or archival requirement. Paperkit is not a document-authentication, legal, or professional service. To the extent allowed by applicable law, Paperkit disclaims warranties and liability arising from use of the service.</p>
         <h2>Availability and changes</h2>
@@ -235,6 +246,13 @@ function HomePage() {
   const [textInput, setTextInput] = useState("");
   const [startNumber, setStartNumber] = useState("1");
   const [cropMargin, setCropMargin] = useState("36");
+  const [compressionScale, setCompressionScale] = useState("1.2");
+  const [compressionQuality, setCompressionQuality] = useState("0.68");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [ocrLanguage, setOcrLanguage] = useState("eng");
+  const [formFields, setFormFields] = useState([]);
+  const [formValues, setFormValues] = useState({});
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const fileInput = useRef(null);
@@ -253,6 +271,13 @@ function HomePage() {
     setTextInput("");
     setStartNumber("1");
     setCropMargin("36");
+    setCompressionScale("1.2");
+    setCompressionQuality("0.68");
+    setPasswordInput("");
+    setOwnerPassword("");
+    setOcrLanguage("eng");
+    setFormFields([]);
+    setFormValues({});
     setStatus("");
   }
 
@@ -268,6 +293,44 @@ function HomePage() {
     return PDFDocument.load(await file.arrayBuffer());
   }
 
+  React.useEffect(() => {
+    let cancelled = false;
+    setFormFields([]);
+    setFormValues({});
+    if (activeTool?.id !== "forms" || !files[0]) return () => { cancelled = true; };
+
+    (async () => {
+      const pdf = await loadPdf(files[0]);
+      const fields = pdf.getForm().getFields().map((field) => {
+        const name = field.getName();
+        if (typeof field.setText === "function") {
+          return { name, kind: "text", value: field.getText() || "", options: [] };
+        }
+        if (typeof field.check === "function" && typeof field.uncheck === "function") {
+          return { name, kind: "checkbox", value: field.isChecked(), options: [] };
+        }
+        if (typeof field.select === "function" && typeof field.getOptions === "function") {
+          const selected = field.getSelected?.();
+          return {
+            name,
+            kind: "choice",
+            value: Array.isArray(selected) ? selected[0] || "" : selected || "",
+            options: field.getOptions(),
+          };
+        }
+        return { name, kind: "unsupported", value: "", options: [] };
+      });
+      if (cancelled) return;
+      setFormFields(fields);
+      setFormValues(Object.fromEntries(fields.map((field) => [field.name, field.value])));
+      if (!fields.length) setStatus("This PDF has no interactive form fields.");
+    })().catch((error) => {
+      if (!cancelled) setStatus(error instanceof Error ? error.message : "Could not read the PDF form fields.");
+    });
+
+    return () => { cancelled = true; };
+  }, [activeTool?.id, files]);
+
   async function loadPdfJs() {
     const pdfjs = await import("pdfjs-dist");
     pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -275,6 +338,18 @@ function HomePage() {
       import.meta.url,
     ).toString();
     return pdfjs;
+  }
+
+  async function renderPdfPage(pdf, number, scale) {
+    const page = await pdf.getPage(number);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Your browser could not create a page canvas.");
+    await page.render({ canvasContext: context, viewport }).promise;
+    return { page, viewport, canvas, context };
   }
 
   async function extractPdfPages(file) {
@@ -293,20 +368,295 @@ function HomePage() {
     return pages;
   }
 
+  async function createTextPdf(groups) {
+    const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const pageWidth = 612;
+    const pageHeight = 792;
+    const fontSize = 10;
+    const lineHeight = 14;
+    const margin = 42;
+    let page;
+    let y;
+
+    function nextPage() {
+      page = pdf.addPage([pageWidth, pageHeight]);
+      y = pageHeight - margin;
+    }
+
+    function drawParagraph(text) {
+      const safe = String(text).replace(/[^\x20-\x7E]/g, "?");
+      const words = safe.split(/\s+/).filter(Boolean);
+      let line = "";
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && font.widthOfTextAtSize(candidate, fontSize) > pageWidth - margin * 2) {
+          if (y < margin) nextPage();
+          page.drawText(line, { x: margin, y, size: fontSize, font, color: rgb(0.12, 0.12, 0.12) });
+          y -= lineHeight;
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) {
+        if (y < margin) nextPage();
+        page.drawText(line, { x: margin, y, size: fontSize, font, color: rgb(0.12, 0.12, 0.12) });
+        y -= lineHeight;
+      } else {
+        y -= lineHeight;
+      }
+    }
+
+    for (const [groupIndex, group] of groups.entries()) {
+      if (!page || groupIndex > 0) nextPage();
+      for (const paragraph of group) drawParagraph(paragraph);
+    }
+    if (!page) nextPage();
+    return pdf;
+  }
+
   async function processTool() {
-    if (!activeTool || !files.length) {
-      setStatus("Choose a file to get started.");
+    if (activeTool?.planned) {
+      setStatus("This tool is planned for a future release.");
       return;
     }
-    if (activeTool.planned) {
-      setStatus("This tool is planned but is not available yet.");
+    if (!activeTool || !files.length) {
+      setStatus("Choose a file to get started.");
       return;
     }
     setBusy(true);
     setStatus("");
     try {
       const { PDFDocument, degrees, StandardFonts, rgb } = await import("pdf-lib");
-      if (activeTool.id === "merge") {
+      if (activeTool.id === "compress") {
+        const scale = Number(compressionScale);
+        const quality = Number(compressionQuality);
+        if (scale < 0.6 || scale > 2 || quality < 0.25 || quality > 0.95) {
+          throw new Error("Choose a valid image scale and JPEG quality.");
+        }
+        const optimized = await loadPdf(files[0]);
+        let bestOutput = await optimized.save({ useObjectStreams: true });
+        let imageOnly = false;
+        if (bestOutput.length >= files[0].size) {
+          const pdfjs = await loadPdfJs();
+          const source = await pdfjs.getDocument({ data: await files[0].arrayBuffer() }).promise;
+          const rasterized = await PDFDocument.create();
+          for (let number = 1; number <= source.numPages; number += 1) {
+            setStatus(`Trying image compression on page ${number} of ${source.numPages}...`);
+            const { viewport, canvas } = await renderPdfPage(source, number, scale);
+            const blob = await canvasToBlob(canvas, "image/jpeg", quality);
+            const image = await rasterized.embedJpg(await blob.arrayBuffer());
+            const page = rasterized.addPage([viewport.width / scale, viewport.height / scale]);
+            page.drawImage(image, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+          const rasterOutput = await rasterized.save();
+          if (rasterOutput.length < bestOutput.length) {
+            bestOutput = rasterOutput;
+            imageOnly = true;
+          }
+        }
+        if (bestOutput.length >= files[0].size) {
+          saveBlob(files[0], "compressed.pdf");
+          setStatus("Done — no smaller version could be made, so the unchanged original was downloaded.");
+        } else {
+          saveBlob(new Blob([bestOutput], { type: "application/pdf" }), "compressed.pdf");
+          const reduction = ((1 - bestOutput.length / files[0].size) * 100).toFixed(1);
+          setStatus(`Done — reduced the file size by ${reduction}%. ${imageOnly ? "This output is image-only; text selection, links, forms, and vector detail are not retained." : "Selectable text and page structure are preserved."}`);
+        }
+      } else if (activeTool.id === "ocr") {
+        const language = ocrLanguage.trim();
+        if (!/^[a-z]{3}$/.test(language)) throw new Error("Enter a three-letter Tesseract language code, such as eng.");
+        const pdfjs = await loadPdfJs();
+        const source = await pdfjs.getDocument({ data: await files[0].arrayBuffer() }).promise;
+        const searchable = await PDFDocument.create();
+        const font = await searchable.embedFont(StandardFonts.Helvetica);
+        const { createWorker } = await import("tesseract.js");
+        const worker = await createWorker(language, 1, {
+          logger: ({ status: workerStatus, progress }) => {
+            if (workerStatus) setStatus(`${workerStatus}${Number.isFinite(progress) ? ` — ${Math.round(progress * 100)}%` : ""}`);
+          },
+        });
+        const extracted = [];
+        try {
+          for (let number = 1; number <= source.numPages; number += 1) {
+            setStatus(`Recognizing page ${number} of ${source.numPages}...`);
+            const { viewport, canvas } = await renderPdfPage(source, number, 2);
+            const result = await worker.recognize(canvas, {}, { blocks: true });
+            const outputPage = searchable.addPage([viewport.width / 2, viewport.height / 2]);
+            const image = await searchable.embedJpg(await canvasToBlob(canvas, "image/jpeg", 0.88).then((blob) => blob.arrayBuffer()));
+            outputPage.drawImage(image, { x: 0, y: 0, width: outputPage.getWidth(), height: outputPage.getHeight() });
+            const lines = result.data.blocks?.flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines)) || [];
+            for (const line of lines) {
+              const text = line.text.trim();
+              if (!text) continue;
+              extracted.push(text);
+              outputPage.drawText(text.replace(/[^\x20-\x7E]/g, "?"), {
+                x: Math.max(0, line.bbox.x0 / 2),
+                y: Math.max(0, outputPage.getHeight() - line.bbox.y1 / 2),
+                size: Math.max(4, Math.min(24, (line.bbox.y1 - line.bbox.y0) / 2)),
+                font,
+                opacity: 0,
+              });
+            }
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+        } finally {
+          await worker.terminate();
+        }
+        if (!extracted.length) throw new Error("OCR found no readable text. Try a clearer scan or another language.");
+        saveBlob(new Blob([await searchable.save()], { type: "application/pdf" }), "searchable.pdf");
+        saveBlob(new Blob([extracted.join("\n\n")], { type: "text/plain;charset=utf-8" }), "ocr-text.txt");
+        setStatus(`Done — recognized text on ${source.numPages} pages and created a searchable PDF plus a text file. OCR accuracy depends on scan quality.`);
+      } else if (["protect", "unlock"].includes(activeTool.id)) {
+        if (activeTool.id === "protect") {
+          if (passwordInput.length < 8 || ownerPassword.length < 8) throw new Error("Both PDF passwords must contain at least 8 characters.");
+          if (passwordInput === ownerPassword) throw new Error("Choose different open and owner passwords.");
+        } else if (!passwordInput) {
+          throw new Error("Enter the PDF password first.");
+        }
+        const { createQpdfRunner } = await import("qpdf-run");
+        const runner = await createQpdfRunner({
+          workerUrl: new URL("qpdf-run/worker", import.meta.url),
+          qpdfJsUrl: new URL("qpdf-run/qpdf.js", import.meta.url),
+          wasmUrl: new URL("qpdf-run/qpdf.wasm", import.meta.url),
+          timeoutMs: 120000,
+        });
+        try {
+          const inputName = "paperkit-input.pdf";
+          const outputName = activeTool.id === "protect" ? "protected.pdf" : "unlocked.pdf";
+          const args = activeTool.id === "protect"
+            ? ["--encrypt", passwordInput, ownerPassword, "256", "--", inputName, outputName]
+            : [`--password=${passwordInput}`, "--decrypt", "--", inputName, outputName];
+          const output = await runner.runOne({
+            input: new Uint8Array(await files[0].arrayBuffer()),
+            inputName,
+            outputName,
+            args,
+          });
+          saveBlob(new Blob([output], { type: "application/pdf" }), outputName);
+          setStatus(activeTool.id === "protect"
+            ? "Done — encrypted the PDF with 256-bit protection. Keep both passwords safe; they cannot be recovered here."
+            : "Done — removed the password from the authorized PDF.");
+        } finally {
+          await runner.destroy();
+        }
+      } else if (["word-to-pdf", "powerpoint-to-pdf", "excel-to-pdf"].includes(activeTool.id)) {
+        const type = activeTool.id === "word-to-pdf" ? "word" : activeTool.id === "powerpoint-to-pdf" ? "powerpoint" : "excel";
+        const groups = await extractOfficeContent(files[0], type);
+        const output = await createTextPdf(groups);
+        saveBlob(new Blob([await output.save()], { type: "application/pdf" }), "converted.pdf");
+        setStatus(`Done — converted readable ${type === "word" ? "DOCX" : type === "powerpoint" ? "PPTX slide" : "XLSX sheet"} text to a simple PDF. Original formatting, images, and charts are not preserved.`);
+      } else if (activeTool.id === "html-to-pdf") {
+        const document = new DOMParser().parseFromString(await files[0].text(), "text/html");
+        document.querySelectorAll("script,style,noscript,iframe,object,embed").forEach((node) => node.remove());
+        const text = (document.body?.innerText || document.body?.textContent || "").trim();
+        if (!text) throw new Error("No readable page text was found in the HTML file.");
+        const output = await createTextPdf([text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)]);
+        saveBlob(new Blob([await output.save()], { type: "application/pdf" }), "converted.pdf");
+        setStatus("Done — created a text-only PDF. The HTML file's layout, styling, and images are not preserved; scripts were not run.");
+      } else if (activeTool.id === "pdf-to-word") {
+        const pages = await extractPdfPages(files[0]);
+        const paragraphs = pages.flatMap((text, index) => [`Page ${index + 1}`, ...text.split(/\r?\n/).filter(Boolean)]);
+        if (!paragraphs.some((text) => !/^Page \d+$/.test(text))) throw new Error("No selectable text was found. Scanned PDFs need OCR first.");
+        saveBlob(createDocxBlob(paragraphs), "converted.docx");
+        setStatus(`Done — exported selectable text from ${pages.length} pages to an editable Word document. Page layout is not preserved.`);
+      } else if (activeTool.id === "pdf-to-powerpoint") {
+        const pages = await extractPdfPages(files[0]);
+        if (!pages.some((text) => text.trim())) throw new Error("No selectable text was found. Scanned PDFs need OCR first.");
+        saveBlob(createPptxBlob(pages), "converted.pptx");
+        setStatus(`Done — created ${pages.length} editable text slides. Original page design, images, and layout are not preserved.`);
+      } else if (activeTool.id === "pdf-to-excel") {
+        const pages = await extractPdfPages(files[0]);
+        const rows = [["Page", "Text line"]];
+        pages.forEach((text, pageIndex) => {
+          text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+            .forEach((line) => rows.push([String(pageIndex + 1), line]));
+        });
+        if (rows.length === 1) throw new Error("No selectable text was found. Scanned PDFs need OCR first.");
+        saveBlob(createXlsxBlob(rows), "converted.xlsx");
+        setStatus(`Done — exported ${rows.length - 1} text lines to a spreadsheet. Table structure is not inferred.`);
+      } else if (activeTool.id === "pdf-to-pdfa") {
+        const pdf = await loadPdf(files[0]);
+        const pdfjs = await loadPdfJs();
+        const document = await pdfjs.getDocument({ data: await files[0].arrayBuffer() }).promise;
+        const { info, metadata } = await document.getMetadata();
+        const part = metadata?.get?.("pdfaid:part");
+        const conformance = metadata?.get?.("pdfaid:conformance");
+        const report = [
+          "PDF/A readiness report",
+          `File: ${files[0].name}`,
+          `Pages: ${pdf.getPageCount()}`,
+          `PDF version: ${info.PDFFormatVersion || "not reported"}`,
+          `Title metadata: ${pdf.getTitle() || "missing"}`,
+          `Author metadata: ${pdf.getAuthor() || "missing"}`,
+          `PDF/A part declared: ${part || "no"}`,
+          `PDF/A conformance declared: ${conformance || "no"}`,
+          "",
+          "This basic check does not inspect all fonts, color profiles, annotations, or embedded files and cannot certify PDF/A conformance.",
+        ];
+        saveBlob(new Blob([report.join("\n")], { type: "text/plain;charset=utf-8" }), "pdfa-readiness.txt");
+        setStatus("Done — downloaded a basic metadata report. This is not a PDF/A conversion or compliance certificate.");
+      } else if (activeTool.id === "forms") {
+        if (!formFields.length) throw new Error("No supported interactive form fields were found in this PDF.");
+        const pdf = await loadPdf(files[0]);
+        const form = pdf.getForm();
+        for (const field of form.getFields()) {
+          const value = formValues[field.getName()];
+          if (typeof field.setText === "function") field.setText(String(value ?? ""));
+          else if (typeof field.check === "function" && typeof field.uncheck === "function") {
+            if (value) field.check();
+            else field.uncheck();
+          } else if (typeof field.select === "function" && value) field.select(String(value));
+        }
+        form.updateFieldAppearances();
+        saveBlob(new Blob([await pdf.save()], { type: "application/pdf" }), "filled-form.pdf");
+        setStatus("Done — saved the supported form field values. Review the PDF; unsupported field types were left unchanged.");
+      } else if (activeTool.id === "redact") {
+        const needle = textInput.trim().toLowerCase();
+        if (!needle) throw new Error("Enter the exact selectable text to redact.");
+        const pdfjs = await loadPdfJs();
+        const source = await pdfjs.getDocument({ data: await files[0].arrayBuffer() }).promise;
+        const pageCount = source.numPages;
+        const targets = pageInput.trim() ? new Set(parsePages(pageInput, pageCount)) : new Set(Array.from({ length: pageCount }, (_, index) => index));
+        const redacted = await PDFDocument.create();
+        let matches = 0;
+        for (let number = 1; number <= pageCount; number += 1) {
+          setStatus(`Redacting page ${number} of ${pageCount}...`);
+          const { page: sourcePage, viewport, canvas, context } = await renderPdfPage(source, number, 2);
+          if (targets.has(number - 1)) {
+            const content = await sourcePage.getTextContent();
+            for (const item of content.items) {
+              if (!("str" in item) || !item.str.toLowerCase().includes(needle)) continue;
+              const transform = pdfjs.Util.transform(viewport.transform, item.transform);
+              const height = Math.max(10, Math.hypot(transform[2], transform[3]));
+              const padding = Math.max(2, height * 0.12);
+              const left = Math.max(0, transform[4] - padding);
+              const top = Math.max(0, transform[5] - height - padding);
+              const textWidth = Number.isFinite(item.width) ? item.width * viewport.scale : height;
+              const width = Math.max(1, Math.min(canvas.width - left, Math.max(height, textWidth) + padding * 2));
+              const rectHeight = Math.max(1, Math.min(canvas.height - top, height + padding * 2));
+              context.fillStyle = "#000";
+              context.fillRect(left, top, width, rectHeight);
+              matches += 1;
+            }
+          }
+          const blob = await canvasToBlob(canvas, "image/png");
+          const image = await redacted.embedPng(await blob.arrayBuffer());
+          const scale = viewport.scale;
+          const page = redacted.addPage([viewport.width / scale, viewport.height / scale]);
+          page.drawImage(image, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+        if (!matches) throw new Error("No matching selectable text was found on the chosen pages. Use OCR first for scanned text.");
+        saveBlob(new Blob([await redacted.save()], { type: "application/pdf" }), "redacted.pdf");
+        setStatus(`Done — blacked out ${matches} matching text item${matches === 1 ? "" : "s"} and flattened all pages. Review every page carefully; text inside images is not detected.`);
+      } else if (activeTool.id === "merge") {
         if (files.length < 2) throw new Error("Choose at least two PDF files to merge.");
         const merged = await PDFDocument.create();
         for (const file of files) {
@@ -532,7 +882,7 @@ function HomePage() {
     }
   }
 
-  const needsPageInput = activeTool && ["split", "extract", "delete", "reorder", "sign", "edit"].includes(activeTool.id);
+  const needsPageInput = activeTool && ["split", "extract", "delete", "reorder", "sign", "edit", "redact"].includes(activeTool.id);
 
   return (
     <div className="app-shell">
@@ -581,7 +931,7 @@ function HomePage() {
               <div className="eyebrow"><span className="eyebrow-line" /> THE TOOLBOX</div>
               <h2>One little toolkit.<br /><span>A lot less PDF stress.</span></h2>
             </div>
-            <div className="tool-count"><strong>{tools.length}</strong><span>thoughtful tools<br />and counting</span></div>
+            <div className="tool-count"><strong>{tools.length}</strong><span>tools listed<br />{tools.filter((tool) => !tool.planned).length} available · {tools.filter((tool) => tool.planned).length} planned</span></div>
           </div>
           <div className="tool-controls">
             <div className="category-tabs" role="tablist" aria-label="Filter tools">
@@ -595,7 +945,7 @@ function HomePage() {
           </div>
           <div className="tool-grid">
             {visibleTools.map((tool, index) => (
-              <button className={`tool-card${tool.planned ? " planned-tool" : ""}`} key={tool.id} onClick={() => openTool(tool)} style={{ "--card-delay": `${index * 20}ms` }} disabled={Boolean(tool.planned)} aria-disabled={Boolean(tool.planned)}>
+              <button className={`tool-card${tool.planned ? " planned-tool" : ""}`} key={tool.id} onClick={() => openTool(tool)} disabled={tool.planned} aria-disabled={tool.planned || undefined} style={{ "--card-delay": `${index * 20}ms` }}>
                 <span className={`tool-icon ${tool.color}`}><Icon name={tool.icon} /></span>
                 <span className="tool-card-title">{tool.title}{tool.planned ? <span className="planned-label">Planned</span> : <span className="card-arrow">↗</span>}</span>
                 <span className="tool-card-description">{tool.description}</span>
@@ -603,7 +953,7 @@ function HomePage() {
             ))}
             {!visibleTools.length && <div className="empty-search">No tools match “{search}”. Try another search.</div>}
           </div>
-          <div className="tool-note"><span className="note-star">✳</span> “Planned” tools are disabled until they can work reliably and privately. Have a request? <a href="/contact">Tell us <span>↗</span></a></div>
+          <div className="tool-note"><span className="note-star">✳</span> Processing stays in your browser. Review each tool's limits before using its output. Have a request? <a href="/contact">Tell us <span>↗</span></a></div>
         </section>
 
         <section className="learn-section">
@@ -655,13 +1005,13 @@ function HomePage() {
           <p className="modal-description">{activeTool.description} Your files stay on your device.</p>
           <button className={`file-picker ${files.length ? "has-files" : ""}`} onClick={() => fileInput.current?.click()} disabled={busy}>
             <span className="upload-symbol">↑</span>
-            <span><strong>{files.length ? `${files.length} file${files.length === 1 ? "" : "s"} selected` : `Choose ${activeTool.id === "sign" ? "PDF and signature image" : activeTool.multiple ? "files" : "file"}`}</strong><small>{files.length ? files.map((file) => file.name).join(", ") : ["jpg-to-pdf", "scan-to-pdf"].includes(activeTool.id) ? "PNG or JPG images" : activeTool.id === "sign" ? "One PDF and one PNG or JPG image" : activeTool.id === "compare" ? "Choose two PDF files" : "PDF file"}</small></span>
+            <span><strong>{files.length ? `${files.length} file${files.length === 1 ? "" : "s"} selected` : `Choose ${activeTool.id === "sign" ? "PDF and signature image" : activeTool.multiple ? "files" : "file"}`}</strong><small>{files.length ? files.map((file) => file.name).join(", ") : ["jpg-to-pdf", "scan-to-pdf"].includes(activeTool.id) ? "PNG or JPG images" : activeTool.id === "sign" ? "One PDF and one PNG or JPG image" : activeTool.id === "compare" ? "Choose two PDF files" : activeTool.id === "word-to-pdf" ? "DOCX file; text-only conversion" : activeTool.id === "powerpoint-to-pdf" ? "PPTX file; slide text only" : activeTool.id === "excel-to-pdf" ? "XLSX file; cell text only" : activeTool.id === "html-to-pdf" ? "HTML file; scripts are not run" : "PDF file"}</small></span>
             <span className="browse-button">Browse</span>
           </button>
           <input ref={fileInput} className="visually-hidden" type="file" accept={activeTool.accept} multiple={Boolean(activeTool.multiple)} capture={activeTool.id === "scan-to-pdf" ? "environment" : undefined} onChange={(event) => { setFiles(Array.from(event.target.files || [])); setStatus(""); }} />
-          {needsPageInput && <label className="field-label">{activeTool.id === "reorder" ? "New page order" : activeTool.id === "split" ? "Page ranges for each part" : activeTool.id === "edit" ? "Pages to edit" : activeTool.id === "sign" ? "Pages to sign" : "Page numbers or ranges"}
+          {needsPageInput && <label className="field-label">{activeTool.id === "reorder" ? "New page order" : activeTool.id === "split" ? "Page ranges for each part" : activeTool.id === "edit" ? "Pages to edit" : activeTool.id === "sign" ? "Pages to sign" : activeTool.id === "redact" ? "Pages to redact" : "Page numbers or ranges"}
             <input className="page-input" value={pageInput} onChange={(event) => setPageInput(event.target.value)} placeholder={activeTool.id === "reorder" ? "Example: 3, 1, 2" : activeTool.id === "split" ? "Example: 1-3; 4-6" : "Example: 1-3, 5"} />
-            <small>{activeTool.id === "split" ? "Separate each output range with a semicolon." : activeTool.id === "reorder" ? "Include each page once. The sequence also determines the new order." : activeTool.id === "sign" ? "Defaults to the last page. Use commas and hyphens to select pages." : "Use commas for individual pages and hyphens for ranges."}</small>
+            <small>{activeTool.id === "split" ? "Separate each output range with a semicolon." : activeTool.id === "reorder" ? "Include each page once. The sequence also determines the new order." : activeTool.id === "sign" ? "Defaults to the last page. Use commas and hyphens to select pages." : activeTool.id === "redact" ? "Optional: leave blank to search every page." : "Use commas for individual pages and hyphens for ranges."}</small>
           </label>}
           {activeTool.id === "rotate" && <div className="rotation-options"><span>Rotate by</span>{["90", "180", "270"].map((angle) => <button key={angle} className={rotation === angle ? "angle-button selected" : "angle-button"} onClick={() => setRotation(angle)}>{angle}°</button>)}</div>}
           {activeTool.id === "rotate" && <label className="field-label rotate-pages-label">Pages <input className="page-input" value={pageInput} onChange={(event) => setPageInput(event.target.value)} placeholder="Leave blank to rotate all pages" /><small>Optional: choose pages using ranges, e.g. 1-3, 5.</small></label>}
@@ -677,7 +1027,52 @@ function HomePage() {
             <input className="page-input" type="number" min="0" step="1" value={cropMargin} onChange={(event) => setCropMargin(event.target.value)} />
             <small>Applies equal visible crop margins. Cropped-out content remains in the PDF; this is not redaction.</small>
           </label>}
+          {activeTool.id === "compress" && <div className="tool-options">
+            <label className="field-label">Image scale
+              <select className="page-input" value={compressionScale} onChange={(event) => setCompressionScale(event.target.value)}><option value="0.8">Smaller (0.8×)</option><option value="1.2">Balanced (1.2×)</option><option value="1.8">Higher detail (1.8×)</option></select>
+            </label>
+            <label className="field-label">JPEG quality
+              <select className="page-input" value={compressionQuality} onChange={(event) => setCompressionQuality(event.target.value)}><option value="0.45">Smaller file</option><option value="0.68">Balanced</option><option value="0.88">Higher quality</option></select>
+            </label>
+            <p className="tool-hint">The tool first tries to preserve text and structure. An image-only fallback is used only when it produces a smaller file; otherwise the original is returned.</p>
+          </div>}
+          {activeTool.id === "ocr" && <label className="field-label">OCR language code
+            <input className="page-input" value={ocrLanguage} onChange={(event) => setOcrLanguage(event.target.value)} maxLength={3} />
+            <small>Enter a Tesseract code such as eng. The first run downloads the open-source OCR worker and language model from jsDelivr; PDF pages remain in this browser.</small>
+          </label>}
+          {activeTool.id === "protect" && <>
+            <label className="field-label">Open password
+              <input className="page-input" type="password" autoComplete="new-password" value={passwordInput} onChange={(event) => setPasswordInput(event.target.value)} />
+              <small>At least 8 characters. Needed to open the protected PDF.</small>
+            </label>
+            <label className="field-label">Owner password
+              <input className="page-input" type="password" autoComplete="new-password" value={ownerPassword} onChange={(event) => setOwnerPassword(event.target.value)} />
+              <small>Use a different password to control PDF permissions. Paperkit does not store either password.</small>
+            </label>
+          </>}
+          {activeTool.id === "unlock" && <label className="field-label">PDF password
+            <input className="page-input" type="password" autoComplete="current-password" value={passwordInput} onChange={(event) => setPasswordInput(event.target.value)} />
+            <small>Only remove protection from files you own or are authorized to modify.</small>
+          </label>}
+          {activeTool.id === "redact" && <label className="field-label">Exact text to redact
+            <input className="page-input" value={textInput} onChange={(event) => setTextInput(event.target.value)} maxLength={300} />
+            <small>Matching text items are covered with black and pages are flattened. Review the result; text inside images is not detected.</small>
+          </label>}
+          {activeTool.id === "forms" && files.length > 0 && <div className="form-fields">
+            <p className="field-label">Interactive form fields</p>
+            {!formFields.length && !status && <small>Reading form fields...</small>}
+            {formFields.map((field) => <label className="field-label" key={field.name}>{field.name}
+              {field.kind === "text" && <input className="page-input" value={formValues[field.name] ?? ""} onChange={(event) => setFormValues((values) => ({ ...values, [field.name]: event.target.value }))} />}
+              {field.kind === "checkbox" && <input type="checkbox" checked={Boolean(formValues[field.name])} onChange={(event) => setFormValues((values) => ({ ...values, [field.name]: event.target.checked }))} />}
+              {field.kind === "choice" && <select className="page-input" value={formValues[field.name] ?? ""} onChange={(event) => setFormValues((values) => ({ ...values, [field.name]: event.target.value }))}>
+                <option value="">Choose an option</option>{field.options.map((option) => <option value={option} key={option}>{option}</option>)}
+              </select>}
+              {field.kind === "unsupported" && <small>This field type is not supported and will remain unchanged.</small>}
+            </label>)}
+          </div>}
           {activeTool.id === "scan-to-pdf" && <p className="tool-hint">Choose existing images or capture pages on a supported mobile device. This creates a PDF but does not deskew pages or run OCR.</p>}
+          {activeTool.id === "pdf-to-pdfa" && <p className="tool-hint">This produces a basic metadata report only. PDF/A conversion and conformance validation are not provided, so do not use the report as archival certification.</p>}
+          {["word-to-pdf", "powerpoint-to-pdf", "excel-to-pdf", "pdf-to-word", "pdf-to-powerpoint", "pdf-to-excel"].includes(activeTool.id) && <p className="tool-hint">This free local conversion extracts selectable text only. It does not preserve original formatting, images, charts, or table structure.</p>}
           <button className="process-button" onClick={processTool} disabled={busy}>{busy ? <><span className="spinner" /> Working on it...</> : <> {activeTool.id === "details" ? "Show PDF details" : "Run this tool"} <span>→</span></>}</button>
           {status && <div className={status.startsWith("Done") ? "status-message success" : "status-message"} role="status">{status}</div>}
           <div className="modal-security"><span>⌑</span> Processed securely in your browser. Nothing is uploaded.</div>

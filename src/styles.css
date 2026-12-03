@@ -169,6 +169,10 @@ h1, h2 { font-family: "Manrope", sans-serif; letter-spacing: -2.6px; }
 .page-input { width: 100%; padding: 10px 11px; border: 1px solid #e5e5df; border-radius: 6px; outline: 0; font-size: 11px; font-weight: 400; }
 .page-input:focus { border-color: #9aaf97; box-shadow: 0 0 0 3px #eff4ed; }
 .field-label > small { color: #8b8881; font-size: 9px; font-weight: 400; }
+.tool-options, .form-fields { margin-top: 15px; }
+.form-fields { max-height: 240px; overflow-y: auto; padding: 11px; border: 1px solid #eeeee9; border-radius: 7px; background: #fcfcfa; }
+.form-fields > .field-label:first-child { margin-top: 0; }
+.form-fields input[type="checkbox"] { align-self: flex-start; width: 16px; height: 16px; accent-color: #647d67; }
 .tool-hint { margin: 13px 0 0; color: #77746e; font-size: 10px; line-height: 1.6; }
 .rotation-options { display: flex; align-items: center; gap: 7px; margin-top: 17px; color: #55534e; font-size: 10px; }
 .rotation-options > span { margin-right: auto; font-weight: 600; }

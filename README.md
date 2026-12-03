@@ -6,9 +6,9 @@ A free, browser-first PDF utility website built with React, Vite, and `pdf-lib`.
 
 The menu follows the seven groups in the reference: Organize PDF, Optimize PDF, Convert to PDF, Convert from PDF, Edit PDF, PDF Security, and PDF Intelligence.
 
-**Available in this browser-only build:** merge, split, remove and extract pages, reorder, make a PDF from images/scans, best-effort resave of readable PDFs, rotate, page numbers, text watermark, crop margins, add text, place a signature image, JPG export, selectable text/Markdown export, basic text comparison, and PDF details.
+The menu lists 35 tools: 33 are available now and two PDF Intelligence tools are marked Planned. AI-assisted summarization and improved translation are not currently available; they are reserved for a future release. Available tools use free libraries and browser capabilities; there are no paid APIs or file-processing servers.
 
-**Shown as Planned (disabled):** compression, OCR, Office/HTML conversions, PDF/A, interactive forms, password protection/removal, secure redaction, AI summarization, and translation. These need additional reliable conversion/OCR/AI/encryption capabilities; they are not represented as working features.
+**Important limitations:** compression first resaves the PDF with object streams and uses a lossy image-only fallback only if it is smaller; if neither reduces the file, the original is returned. OCR adds a searchable text layer but accuracy varies and downloads its worker and English data from jsDelivr; Office conversions extract text only and do not preserve layout, images, charts, or spreadsheet structure; PDF-to-Excel exports text lines rather than inferring tables; PDF/A readiness is a metadata report, not a conversion or compliance certificate; form filling supports text, choice, and checkbox fields; redaction only finds selectable text and flattens every page to images. PDF-to-Word and PDF-to-PowerPoint exports are editable text, not faithful page-layout conversions.
 
 The signature-image tool places an image and is not a certificate-based digital signature. Compare checks selectable text, not visual layout. Repair is best-effort resaving, not a guarantee of recovering damaged files. Crop applies the same margin to all pages. Review all generated files before relying on them.
 
