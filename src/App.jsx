@@ -188,11 +188,42 @@ const infoPages = {
   },
 };
 
+function updateMetaTag(key, content, property = false) {
+  const attribute = property ? "property" : "name";
+  let tag = document.head.querySelector(`meta[${attribute}="${key}"]`);
+  if (!tag) {
+    tag = document.createElement("meta");
+    tag.setAttribute(attribute, key);
+    document.head.appendChild(tag);
+  }
+  tag.setAttribute("content", content);
+}
+
 function InfoPage({ pageKey }) {
   const page = infoPages[pageKey];
   React.useEffect(() => {
-    document.title = page ? `${page.title} — Paperkit` : "Page not found — Paperkit";
-  }, [page]);
+    const title = page ? `${page.title} — Paperkit` : "Page not found — Paperkit";
+    const description = page?.description || "The requested Paperkit page could not be found.";
+    document.title = title;
+    updateMetaTag("description", description);
+    updateMetaTag("robots", page ? "index,follow" : "noindex,nofollow");
+    updateMetaTag("og:title", title, true);
+    updateMetaTag("og:description", description, true);
+
+    if (page) {
+      const canonicalUrl = `https://paperkit-amber.vercel.app/${pageKey}`;
+      let canonical = document.head.querySelector('link[rel="canonical"]');
+      if (!canonical) {
+        canonical = document.createElement("link");
+        canonical.rel = "canonical";
+        document.head.appendChild(canonical);
+      }
+      canonical.href = canonicalUrl;
+      updateMetaTag("og:url", canonicalUrl, true);
+    } else {
+      document.head.querySelector('link[rel="canonical"]')?.remove();
+    }
+  }, [page, pageKey]);
 
   return (
     <div className="app-shell">

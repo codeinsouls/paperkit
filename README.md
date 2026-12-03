@@ -12,6 +12,17 @@ The menu lists 35 tools: 33 are available now and two PDF Intelligence tools are
 
 The signature-image tool places an image and is not a certificate-based digital signature. Compare checks selectable text, not visual layout. Repair is best-effort resaving, not a guarantee of recovering damaged files. Crop applies the same margin to all pages. Review all generated files before relying on them.
 
+## Google search indexing
+
+The site publishes `robots.txt` and `sitemap.xml` at its root, with canonical URLs and page metadata for the live Vercel domain. To ask Google to crawl it:
+
+1. Add `https://paperkit-amber.vercel.app/` as a URL-prefix property in [Google Search Console](https://search.google.com/search-console/).
+2. Verify ownership using the HTML-tag or HTML-file method offered by Search Console.
+3. In Search Console, submit `https://paperkit-amber.vercel.app/sitemap.xml` and use URL Inspection to request indexing of the homepage.
+4. Add useful, original guidance and examples for visitors over time. Technical setup does not guarantee indexing or rankings, and thin or repetitive pages are unlikely to help.
+
+If the site moves to a custom domain, update the canonical URLs, sitemap, robots sitemap reference, and structured data in `index.html` before deployment.
+
 ## AdSense readiness
 
 AdSense ads are not installed yet. This project cannot guarantee acceptance: Google reviews the live site, its content, traffic, ownership, account details, and ad implementation. The site currently identifies **Paperkit** as a product name operated by an individual in India; use your accurate legal identity and account details when applying, and do not present this brand as a registered company.

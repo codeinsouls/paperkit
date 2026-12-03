@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://paperkit-amber.vercel.app/sitemap.xml
